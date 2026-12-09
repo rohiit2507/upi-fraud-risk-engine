@@ -220,6 +220,52 @@ def build_single_transaction_features(
             f"Transaction is missing required fields: {missing_columns}"
         )
 
+    numeric_fields = (
+        "step",
+        "amount",
+        "oldbalanceOrg",
+        "newbalanceOrig",
+        "oldbalanceDest",
+        "newbalanceDest",
+    )
+    numeric_values: dict[str, float] = {}
+    for field in numeric_fields:
+        try:
+            numeric_values[field] = float(tx[field])
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                f"Transaction field {field!r} must be numeric."
+            ) from error
+        if not np.isfinite(numeric_values[field]):
+            raise ValueError(
+                f"Transaction field {field!r} must be finite."
+            )
+
+    step = numeric_values["step"]
+    amount = numeric_values["amount"]
+    old_balance_org = numeric_values["oldbalanceOrg"]
+    new_balance_org = numeric_values["newbalanceOrig"]
+    old_balance_dest = numeric_values["oldbalanceDest"]
+    new_balance_dest = numeric_values["newbalanceDest"]
+    if step % 1 != 0:
+        raise ValueError("Transaction step must be an integer.")
+    if amount < 0:
+        raise ValueError("Transaction amount must be non-negative.")
+    if min(
+        old_balance_org,
+        new_balance_org,
+        old_balance_dest,
+        new_balance_dest,
+    ) < 0:
+        raise ValueError("Transaction balances must be non-negative.")
+
+    raw_type = tx["type"]
+    if raw_type is None or pd.isna(raw_type):
+        raise ValueError("Transaction type must not be missing.")
+    tx_type = str(raw_type)
+    if "nameOrig" in tx and tx["nameOrig"] is None:
+        raise ValueError("Origin account identifier must not be missing.")
+
     tx_count = tx.get("tx_count_1h", 1)
     try:
         tx_count_value = float(tx_count)
@@ -230,15 +276,10 @@ def build_single_transaction_features(
     if not np.isfinite(tx_count_value) or tx_count_value < 0:
         raise ValueError("tx_count_1h must be a finite, non-negative number.")
 
-    row = {column: tx[column] for column in required}
-    row["nameOrig"] = tx.get("nameOrig", "__live_transaction__")
-    transactions = _validate_transactions(pd.DataFrame([row]))
-    stats = ref_stats
-    _validate_reference_stats(stats)
-    tx_type = str(transactions.iloc[0]["type"])
+    _validate_reference_stats(ref_stats)
     baseline = tx.get("user_avg_amount_30d")
     if baseline is None:
-        baseline_value = _type_median(tx_type, stats)
+        baseline_value = _type_median(tx_type, ref_stats)
     else:
         try:
             baseline_value = float(baseline)
@@ -251,12 +292,25 @@ def build_single_transaction_features(
                 "user_avg_amount_30d must be a finite, non-negative number."
             )
 
-    return _make_features(
-        transactions,
-        stats,
-        np.array([tx_count_value], dtype="float64"),
-        np.array([baseline_value], dtype="float64"),
-    )
+    type_median = _type_median(tx_type, ref_stats)
+    hour = step % 24
+    feature_values = [
+        amount / (old_balance_org + 1.0),
+        (old_balance_org - amount) - new_balance_org,
+        (old_balance_dest + amount) - new_balance_dest,
+        float(new_balance_org == 0 and amount > 0),
+        hour,
+        float(hour in NIGHT_HOURS),
+        float(tx_type in HIGH_RISK_TX_TYPES),
+        *[float(tx_type == item) for item in TRANSACTION_TYPES],
+        amount / (type_median + 1.0),
+        float(np.log1p(tx_count_value)),
+        amount / (baseline_value + 1.0),
+    ]
+    values = np.asarray(feature_values, dtype="float32")
+    if not np.isfinite(values).all():
+        raise ValueError("Engineered features contain non-finite values.")
+    return pd.DataFrame([values], columns=FEATURE_COLUMNS, dtype="float32")
 
 
 def main() -> int:
