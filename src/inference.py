@@ -88,6 +88,28 @@ def _reason_code(
     return f"{label} ({_format_feature_value(feature, value)})"
 
 
+def route_risk_score(
+    risk_score: int,
+    step_up_threshold: int = STEP_UP_THRESHOLD,
+    auto_block_threshold: int = AUTO_BLOCK_THRESHOLD,
+) -> tuple[str, str]:
+    """Return the tier and operational action for an integer risk score."""
+    if not 0 <= step_up_threshold < auto_block_threshold <= 1000:
+        raise ValueError(
+            "Thresholds must satisfy 0 <= step-up < auto-block <= 1000."
+        )
+    if not 0 <= risk_score <= 1000:
+        raise ValueError("Risk score must be between 0 and 1000.")
+    if risk_score >= auto_block_threshold:
+        return "Auto-Block", "Decline Transaction & Temporary VPA Lock"
+    if risk_score >= step_up_threshold:
+        return (
+            "Step-Up Auth",
+            "Trigger Dynamic OTP + 30s Cooling-Off Prompt",
+        )
+    return "Auto-Approve", "Instant NPCI Settlement"
+
+
 class FraudScoringEngine:
     """Hold model assets in memory and score single transactions."""
 
@@ -137,16 +159,11 @@ class FraudScoringEngine:
         if not np.isfinite(fraud_prob) or not 0 <= fraud_prob <= 1:
             raise ValueError("Model returned an invalid fraud probability.")
         risk_score = int(round(fraud_prob * 1000))
-
-        if risk_score >= auto_block_threshold:
-            tier = "Auto-Block"
-            action = "Decline Transaction & Temporary VPA Lock"
-        elif risk_score >= step_up_threshold:
-            tier = "Step-Up Auth"
-            action = "Trigger Dynamic OTP + 30s Cooling-Off Prompt"
-        else:
-            tier = "Auto-Approve"
-            action = "Instant NPCI Settlement"
+        tier, action = route_risk_score(
+            risk_score,
+            step_up_threshold,
+            auto_block_threshold,
+        )
 
         shap_values = _class_one_shap_values(self.explainer, features)
         contributions = [

@@ -13,9 +13,14 @@ from plotly.subplots import make_subplots
 from src.config import (
     AUTO_BLOCK_THRESHOLD,
     AVG_FRAUD_TICKET_INR,
+    EXPLAINER_PATH,
     FALSE_BLOCK_CHURN_COST_INR,
     METRICS_PATH,
+    MODEL_PATH,
     OTP_FRICTION_COST_INR,
+    PROCESSED_DATA_PATH,
+    RAW_DATA_PATH,
+    REF_STATS_PATH,
     STEP_UP_THRESHOLD,
     TRANSACTION_TYPES,
     VALIDATION_PREDICTIONS_PATH,
@@ -106,6 +111,42 @@ def load_validation_metrics(path: str, modified_ns: int) -> dict[str, Any]:
     with Path(path).open("r", encoding="utf-8") as metrics_file:
         metrics = json.load(metrics_file)
     return metrics
+
+
+@st.cache_resource(show_spinner=False)
+def ensure_required_assets() -> bool:
+    """Generate missing demo artifacts once before rendering the dashboard."""
+    required_paths = (
+        MODEL_PATH,
+        EXPLAINER_PATH,
+        REF_STATS_PATH,
+        VALIDATION_PREDICTIONS_PATH,
+        METRICS_PATH,
+    )
+    if all(path.is_file() for path in required_paths):
+        return True
+
+    with st.spinner(
+        "Preparing missing demo data and model artifacts. "
+        "This can take a few minutes on first launch..."
+    ):
+        from src.data_prep import main as prepare_data
+        from src.train import main as train_model
+
+        if not PROCESSED_DATA_PATH.is_file():
+            prep_args = (
+                [] if RAW_DATA_PATH.is_file() else ["--synthetic-fallback"]
+            )
+            prepare_data(prep_args)
+        train_model()
+
+    missing = [path for path in required_paths if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(
+            "Bootstrap did not create required artifacts: "
+            + ", ".join(str(path) for path in missing)
+        )
+    return True
 
 
 def set_preset(name: str) -> None:
@@ -575,18 +616,8 @@ def main() -> None:
         "simulation"
     )
 
-    required_paths = (
-        VALIDATION_PREDICTIONS_PATH,
-        METRICS_PATH,
-    )
-    missing_paths = [path for path in required_paths if not path.is_file()]
-    if missing_paths:
-        st.error(
-            "Required Phase 3 artifacts are missing: "
-            + ", ".join(str(path) for path in missing_paths)
-        )
-        st.stop()
     try:
+        ensure_required_assets()
         predictions = load_validation_predictions(
             str(VALIDATION_PREDICTIONS_PATH),
             VALIDATION_PREDICTIONS_PATH.stat().st_mtime_ns,
