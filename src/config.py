@@ -66,3 +66,32 @@ FEATURE_COLUMNS = (
     "tx_velocity_1h_proxy",
     "amount_vs_user_avg_ratio",
 )
+
+TARGET_COLUMN = "isFraud"
+REF_STATS_PATH = PROJECT_ROOT / "models" / "ref_stats.joblib"
+METRICS_PATH = PROJECT_ROOT / "models" / "model_metrics.json"
+VALIDATION_PREDICTIONS_PATH = (
+    PROJECT_ROOT / "data" / "processed" / "val_predictions.parquet"
+)
+
+REASON_CODE_LABELS = {
+    "amount_to_balance_ratio": "High Account Drain Ratio",
+    "orig_balance_discrepancy": "Sender Ledger Balance Mismatch",
+    "dest_balance_discrepancy": "Destination Mule Pass-Through Anomaly",
+    "is_zero_balance_after": "Complete Account Balance Sweep",
+    "hour_of_day": "Transaction Hour Anomaly",
+    "is_night_transaction": (
+        "Unusual Late-Night Activity (12 AM - 5 AM)"
+    ),
+    "is_high_risk_tx_type": "High-Risk Transfer/Cash-Out Channel",
+    "tx_type_CASH_IN": "Cash-In Transaction Type",
+    "tx_type_CASH_OUT": "Cash-Out Transaction Type",
+    "tx_type_DEBIT": "Debit Transaction Type",
+    "tx_type_PAYMENT": "Payment Transaction Type",
+    "tx_type_TRANSFER": "Transfer Transaction Type",
+    "amount_vs_type_median_ratio": "Amount Spike vs Channel Median",
+    "tx_velocity_1h_proxy": "Elevated 1-Hour Transaction Velocity",
+    "amount_vs_user_avg_ratio": (
+        "Ticket Size Spike vs User 30-Day Average"
+    ),
+}

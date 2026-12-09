@@ -1,0 +1,32 @@
+{
+  "pr_auc": 0.006929325742948765,
+  "roc_auc": 0.7951822222222222,
+  "optimal_f2_threshold": 0.7714633941650391,
+  "f2_score": 0.04914004914004914,
+  "precision": 0.01556420233463035,
+  "recall": 0.10666666666666667,
+  "feature_importances": {
+    "tx_type_PAYMENT": 0.2883679270744324,
+    "is_high_risk_tx_type": 0.2504386305809021,
+    "tx_type_CASH_IN": 0.2005077451467514,
+    "tx_type_DEBIT": 0.16847030818462372,
+    "tx_type_TRANSFER": 0.013897339813411236,
+    "amount_vs_type_median_ratio": 0.010221581906080246,
+    "amount_to_balance_ratio": 0.010010924190282822,
+    "amount_vs_user_avg_ratio": 0.009482783265411854,
+    "dest_balance_discrepancy": 0.009415749460458755,
+    "hour_of_day": 0.009271678514778614,
+    "orig_balance_discrepancy": 0.009212080389261246,
+    "is_night_transaction": 0.007975483313202858,
+    "tx_type_CASH_OUT": 0.0077544623054564,
+    "is_zero_balance_after": 0.004973230417817831,
+    "tx_velocity_1h_proxy": 0.0
+  },
+  "tier_distribution": {
+    "Auto-Approve": 23813,
+    "Step-Up Auth": 5599,
+    "Auto-Block": 663
+  },
+  "validation_rows": 30075,
+  "training_rows": 120299
+}
